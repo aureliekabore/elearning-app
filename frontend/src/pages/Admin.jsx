@@ -46,11 +46,11 @@ const AdminDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const usersRes = await axios.get('http://localhost:5000/api/users', {
+      const usersRes = await axios.get('http://localhost:5050/api/users', {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      const coursesRes = await axios.get('http://localhost:5000/api/courses');
+      const coursesRes = await axios.get('http://localhost:5050/api/courses');
 
       const allUsers = usersRes.data;
       const students = allUsers.filter(u => u.role === 'student');
@@ -74,7 +74,7 @@ const AdminDashboard = () => {
   const handleCreateUser = async (e) => {
     e.preventDefault();
     try {
-      await axios.post('http://localhost:5000/api/auth/register', userForm, {
+      await axios.post('http://localhost:5050/api/auth/register', userForm, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('User created successfully!');
@@ -101,7 +101,7 @@ const AdminDashboard = () => {
   const handleUpdateUser = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`http://localhost:5000/api/users/${editingUser._id}`, {
+      await axios.put(`http://localhost:5050/api/users/${editingUser._id}`, {
         name: userForm.name,
         email: userForm.email,
         role: userForm.role
@@ -123,7 +123,7 @@ const AdminDashboard = () => {
     if (!window.confirm('Are you sure you want to delete this user?')) return;
 
     try {
-      await axios.delete(`http://localhost:5000/api/users/${userId}`, {
+      await axios.delete(`http://localhost:5050/api/users/${userId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('User deleted successfully!');

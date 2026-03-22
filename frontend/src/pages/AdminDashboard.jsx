@@ -36,6 +36,7 @@ const AdminDashboard = () => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [showUserDetails, setShowUserDetails] = useState(false);
   const [userFilter, setUserFilter] = useState('all');
+  const [courseCategory, setCourseCategory] = useState('all');
 
   useEffect(() => {
     if (!user || user.role !== 'admin') return;
@@ -45,10 +46,10 @@ const AdminDashboard = () => {
   const fetchData = async () => {
     try {
       const [usersRes, coursesRes] = await Promise.all([
-        axios.get('http://localhost:5000/api/users', {
+        axios.get('http://localhost:5050/api/users', {
           headers: { Authorization: `Bearer ${token}` }
         }),
-        axios.get('http://localhost:5000/api/courses', {
+        axios.get('http://localhost:5050/api/courses', {
           headers: { Authorization: `Bearer ${token}` }
         })
       ]);
@@ -644,7 +645,7 @@ const AdminDashboard = () => {
   const handleDeleteCourse = async (courseId) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce cours ?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/courses/${courseId}`, {
+        await axios.delete(`http://localhost:5050/api/courses/${courseId}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -665,7 +666,7 @@ const AdminDashboard = () => {
 
   const handleUserAction = async (action, userId) => {
     try {
-      const response = await axios.post(`http://localhost:5000/api/users/${action}/${userId}`, {}, {
+      const response = await axios.post(`http://localhost:5050/api/users/${action}/${userId}`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
@@ -701,7 +702,7 @@ const AdminDashboard = () => {
         updateData.password = userForm.password;
       }
 
-      await axios.put(`http://localhost:5000/api/users/${selectedUser._id}`, updateData, {
+      await axios.put(`http://localhost:5050/api/users/${selectedUser._id}`, updateData, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
@@ -720,7 +721,7 @@ const AdminDashboard = () => {
   const handleDeleteUser = async (userId) => {
     if (window.confirm('Are you sure you want to delete this user?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/users/${userId}`, {
+        await axios.delete(`http://localhost:5050/api/users/${userId}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -746,6 +747,11 @@ const AdminDashboard = () => {
     return matchesSearch && matchesFilter;
   });
 
+  const filteredCourses = courses.filter(course => {
+    if (courseCategory === 'all') return true;
+    return course.category?.toLowerCase() === courseCategory.toLowerCase();
+  });
+
   const recentCourses = courses.slice(0, 5);
   const pendingUsers = users.filter(u => u.status === 'pending');
 
@@ -766,9 +772,6 @@ const AdminDashboard = () => {
         <div className="access-denied-content">
           <h2>🚫 Access Denied</h2>
           <p>You need admin privileges to access this page.</p>
-          <button className="btn btn-primary" onClick={() => window.location.href = '/login'}>
-            Go to Login
-          </button>
         </div>
       </div>
     );
@@ -868,10 +871,6 @@ const AdminDashboard = () => {
               />
               <span className="search-icon">🔍</span>
             </div>
-            <button className="btn btn-primary" onClick={() => setShowCreateUser(true)}>
-              <span className="btn-icon">➕</span>
-              Add User
-            </button>
           </div>
         </header>
 
@@ -923,33 +922,7 @@ const AdminDashboard = () => {
                 </div>
               </div>
 
-              {/* Quick Actions */}
-              <div className="quick-actions">
-                <h2>Quick Actions</h2>
-                <div className="actions-grid">
-                  <button className="action-card" onClick={() => setActiveSection('users')}>
-                    <span className="action-icon">👥</span>
-                    <h3>Manage Users</h3>
-                    <p>View and manage all platform users</p>
-                  </button>
-                  <button className="action-card" onClick={() => setActiveSection('requests')}>
-                    <span className="action-icon">📋</span>
-                    <h3>Review Requests</h3>
-                    <p>{pendingUsers.length} pending instructor requests</p>
-                  </button>
-                  <button className="action-card" onClick={() => setActiveSection('courses')}>
-                    <span className="action-icon">📚</span>
-                    <h3>Course Management</h3>
-                    <p>Review and manage all courses</p>
-                  </button>
-                  <button className="action-card" onClick={() => setActiveSection('analytics')}>
-                    <span className="action-icon">📈</span>
-                    <h3>View Analytics</h3>
-                    <p>Platform performance metrics</p>
-                  </button>
-                </div>
-              </div>
-
+              
               {/* Recent Activity */}
               <div className="recent-activity">
                 <h2>Recent Activity</h2>
@@ -1035,10 +1008,18 @@ const AdminDashboard = () => {
                         <td>{new Date(user.createdAt || Date.now()).toLocaleDateString()}</td>
                         <td>
                           <div className="action-buttons">
-                            <button className="action-btn edit" onClick={() => handleEditUser(user)}>
+                            <button 
+                              onClick={() => handleEditUser(user)}
+                              className="btn btn-sm btn-primary"
+                              title="Edit user"
+                            >
                               ✏️
                             </button>
-                            <button className="action-btn delete" onClick={() => handleDeleteUser(user._id)}>
+                            <button 
+                              onClick={() => handleDeleteUser(user._id)}
+                              className="btn btn-sm btn-danger"
+                              title="Delete user"
+                            >
                               🗑️
                             </button>
                           </div>
@@ -1063,8 +1044,60 @@ const AdminDashboard = () => {
                 </div>
               </div>
               
+              {/* Course Categories */}
+              <div className="course-categories">
+                <button 
+                  className={`category-btn ${courseCategory === 'all' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('all')}
+                >
+                  All Courses
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Développement Web' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Développement Web')}
+                >
+                  Développement Web
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Framework JavaScript' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Framework JavaScript')}
+                >
+                  Framework JavaScript
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Data Science' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Data Science')}
+                >
+                  Data Science
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Design' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Design')}
+                >
+                  Design
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Backend' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Backend')}
+                >
+                  Backend
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Mobile' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Mobile')}
+                >
+                  Mobile
+                </button>
+                <button 
+                  className={`category-btn ${courseCategory === 'Cloud' ? 'active' : ''}`}
+                  onClick={() => setCourseCategory('Cloud')}
+                >
+                  Cloud
+                </button>
+              </div>
+              
               <div className="courses-grid">
-                {courses.map(course => (
+                {filteredCourses.map(course => (
                   <div key={course._id} className="course-card-admin">
                     <div className="course-image">
                       <img 
@@ -1110,12 +1143,21 @@ const AdminDashboard = () => {
                         </div>
                       )}
                       
+                      {/* Action Buttons */}
                       <div className="course-actions">
-                        <button className="action-btn edit" onClick={() => handleEditCourse(course)}>
-                          ✏️ Modifier
+                        <button 
+                          onClick={() => handleEditCourse(course)}
+                          className="btn btn-sm btn-primary"
+                          title="Edit course"
+                        >
+                          ✏️ Edit
                         </button>
-                        <button className="action-btn delete" onClick={() => handleDeleteCourse(course._id)}>
-                          🗑️ Supprimer
+                        <button 
+                          onClick={() => handleDeleteCourse(course._id)}
+                          className="btn btn-sm btn-danger"
+                          title="Delete course"
+                        >
+                          🗑️ Delete
                         </button>
                       </div>
                     </div>
@@ -1239,17 +1281,14 @@ const AdminDashboard = () => {
                 <div className="setting-card">
                   <h3>Platform Configuration</h3>
                   <p>Manage platform-wide settings and preferences</p>
-                  <button className="btn btn-outline">Configure</button>
                 </div>
                 <div className="setting-card">
                   <h3>Email Templates</h3>
                   <p>Customize email notifications and templates</p>
-                  <button className="btn btn-outline">Manage</button>
                 </div>
                 <div className="setting-card">
                   <h3>Security Settings</h3>
                   <p>Configure security policies and permissions</p>
-                  <button className="btn btn-outline">Secure</button>
                 </div>
               </div>
             </div>
@@ -1306,15 +1345,7 @@ const AdminDashboard = () => {
                   placeholder="New password"
                 />
               </div>
-              <div className="form-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setShowUserDetails(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Update User
-                </button>
-              </div>
-            </form>
+                          </form>
           </div>
         </div>
       )}

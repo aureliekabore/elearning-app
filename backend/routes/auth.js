@@ -9,7 +9,7 @@ const router = express.Router();
 
 // Register
 router.post('/register', async (req, res) => {
-  const { name, email, password, requestedRole = 'student', instructorName = '' } = req.body;
+  const { name, email, password, requestedRole = 'student', instructorName = '', expertise = '', motivation = '' } = req.body;
   
   console.log(' REGISTRATION ATTEMPT:');
   console.log('   Name:', name);
@@ -42,7 +42,9 @@ router.post('/register', async (req, res) => {
       role,
       requestedRole,
       status,
-      instructorName: requestedRole === 'instructor' ? instructorName : ''
+      instructorName: requestedRole === 'instructor' ? instructorName : '',
+      expertise: requestedRole === 'instructor' ? expertise : '',
+      motivation: requestedRole === 'instructor' ? motivation : ''
     });
 
     await user.save();

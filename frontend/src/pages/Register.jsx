@@ -1,5 +1,5 @@
-import { useState, useContext } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState, useContext, useEffect } from 'react';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import './Auth.css';
@@ -8,8 +8,21 @@ const Register = () => {
   const [formData, setFormData] = useState({ name: '', email: '', password: '', requestedRole: 'student', instructorName: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [selectedProgram, setSelectedProgram] = useState('');
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    // Vérifier s'il y a un paramètre de programme dans l'URL
+    const urlParams = new URLSearchParams(location.search);
+    const programParam = urlParams.get('program');
+    
+    if (programParam) {
+      setSelectedProgram(decodeURIComponent(programParam));
+      console.log(`🎯 User interested in program: ${programParam}`);
+    }
+  }, [location.search]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -22,7 +35,7 @@ const Register = () => {
     console.log('📝 Form data:', formData);
     setLoading(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/register', formData);
+      const res = await axios.post('http://localhost:5050/api/auth/register', formData);
       console.log('✅ Registration successful:', res.data);
       login(res.data.token);
       navigate('/dashboard');
@@ -40,6 +53,11 @@ const Register = () => {
         <div className="auth-header">
           <h2>Create Account</h2>
           <p>Join thousands of learners on EduPortal</p>
+          {selectedProgram && (
+            <div className="selected-program-notice">
+              <strong>🎯 Programme sélectionné:</strong> {selectedProgram}
+            </div>
+          )}
         </div>
 
         {error && <div className="error-message">{error}</div>}

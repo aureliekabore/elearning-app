@@ -35,7 +35,7 @@ const FileUpload = ({ onFileUploaded, onFileRemoved, uploadedFiles, maxFiles = 5
         formData.append('files', file);
       });
 
-      const response = await axios.post('http://localhost:5000/api/upload/course-files', formData, {
+      const response = await axios.post('http://localhost:5050/api/upload/course-files', formData, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'multipart/form-data'
@@ -72,7 +72,7 @@ const FileUpload = ({ onFileUploaded, onFileRemoved, uploadedFiles, maxFiles = 5
     try {
       const token = localStorage.getItem('token');
       
-      await axios.delete(`http://localhost:5000/api/upload/file/${file.filename}`, {
+      await axios.delete(`http://localhost:5050/api/upload/file/${file.filename}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }

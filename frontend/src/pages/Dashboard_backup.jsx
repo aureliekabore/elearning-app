@@ -46,7 +46,7 @@ const Dashboard = () => {
       console.log('🔍 Fetching dashboard data...');
       
       // Fetch courses
-      const coursesResponse = await axios.get('http://localhost:5000/api/courses', {
+      const coursesResponse = await axios.get('http://localhost:5050/api/courses', {
         headers: { Authorization: `Bearer ${token}` }
       });
       console.log('📚 Courses fetched:', coursesResponse.data);
@@ -71,7 +71,7 @@ const Dashboard = () => {
 
   const checkNotifications = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/notifications', {
+      const response = await axios.get('http://localhost:5050/api/notifications', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setNotifications(response.data);
@@ -93,7 +93,7 @@ const Dashboard = () => {
         price: 0
       };
 
-      const response = await axios.post('http://localhost:5000/api/courses', courseData, {
+      const response = await axios.post('http://localhost:5050/api/courses', courseData, {
         headers: { Authorization: `Bearer ${token}` }
       });
 

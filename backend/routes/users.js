@@ -11,13 +11,16 @@ router.get('/pending-instructors', auth, roleAuth(['admin']), async (req, res) =
     console.log('🔍 Fetching pending instructors...');
     console.log('👤 User from req.user:', req.user);
     
-    const pendingUsers = await User.find({ 
-      requestedRole: 'instructor', 
-      status: 'pending' 
-    }).select('-password');
+    // Rechercher les utilisateurs avec status 'pending' et requestedRole 'instructor'
+    const pendingUsers = await User.find({ status: 'pending', requestedRole: 'instructor' });
     
     console.log('✅ Found pending users:', pendingUsers.length);
-    console.log('✅ Pending users details:', pendingUsers.map(u => ({ name: u.name, instructorName: u.instructorName })));
+    console.log('✅ Pending users details:', pendingUsers.map(u => ({ 
+      name: u.name, 
+      instructorName: u.instructorName,
+      expertise: u.expertise,
+      motivation: u.motivation
+    })));
     
     res.json(pendingUsers);
   } catch (err) {
@@ -118,10 +121,21 @@ router.put('/:id', auth, async (req, res) => {
 // Delete user (admin only)
 router.delete('/:id', auth, roleAuth(['admin']), async (req, res) => {
   try {
+    console.log('🗑️ Deleting user:', req.params.id);
+    
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      console.log('❌ User not found for deletion:', req.params.id);
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
     await User.findByIdAndDelete(req.params.id);
-    res.json({ message: 'User deleted' });
+    console.log('✅ User deleted successfully:', req.params.id);
+    res.json({ message: 'User deleted successfully' });
   } catch (err) {
-    res.status(500).json({ message: 'Server error' });
+    console.error('❌ Error deleting user:', err);
+    console.error('❌ Error stack:', err.stack);
+    res.status(500).json({ message: 'Server error', error: err.message });
   }
 });
 

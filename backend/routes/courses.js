@@ -71,42 +71,56 @@ router.get('/instructor', auth, roleAuth(['instructor', 'admin']), async (req, r
 });
 
 // Create course (instructor/admin only)
-router.post('/', auth, roleAuth(['instructor', 'admin']), async (req, res) => {
+router.post('/', (req, res, next) => {
+  console.log('📡 Course creation request received');
+  console.log('📋 Content-Type:', req.headers['content-type']);
+  
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      console.error('❌ Multer error:', err);
+      return res.status(400).json({ message: 'Error parsing form data/image', error: err.message });
+    }
+    console.log('✅ Form data parsed. req.body:', req.body);
+    next();
+  });
+}, auth, roleAuth(['instructor', 'admin']), async (req, res) => {
   try {
     console.log('🔍 Creating course...');
     console.log('👤 User from req.user:', req.user);
-    console.log('👤 User role:', req.user.role);
-    console.log('📝 req.body:', req.body);
-    console.log('📝 req.body.duration:', req.body.duration);
-    console.log('📝 req.body.files:', req.body.files);
-    console.log('📝 req.body.chapters:', req.body.chapters);
-    console.log('📝 req.body keys:', Object.keys(req.body));
     
+    // Si Multipart form-data est utilisé, les champs peuvent être des chaînes
+    let chapters = req.body.chapters;
+    if (typeof chapters === 'string') {
+      try {
+        chapters = JSON.parse(chapters);
+      } catch (e) {
+        console.warn('⚠️ Could not parse chapters string:', e);
+        chapters = [];
+      }
+    }
+
     const courseData = {
       title: req.body.title,
       description: req.body.description,
       category: req.body.category,
-      price: req.body.price,
+      price: req.body.price ? Number(req.body.price) : 0,
       duration: req.body.duration,
       instructor: req.user.id,
-      image: req.body.image || '',
+      image: req.file ? `/uploads/${req.file.filename}` : (req.body.image || ''),
       files: req.body.files || [],
-      chapters: req.body.chapters || [],
+      chapters: chapters || [],
       status: req.body.status || 'draft'
     };
     
     console.log('✅ Course data prepared:', courseData);
-    console.log('📁 Files in courseData:', courseData.files);
     
     const course = new Course(courseData);
     await course.save();
     
-    console.log('✅ Course created successfully:', course);
-    console.log('📁 Files in saved course:', course.files);
-    res.json(course);
+    console.log('✅ Course created successfully:', course._id);
+    res.status(201).json(course);
   } catch (err) {
     console.error('❌ Error creating course:', err);
-    console.error('❌ Error stack:', err.stack);
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 });

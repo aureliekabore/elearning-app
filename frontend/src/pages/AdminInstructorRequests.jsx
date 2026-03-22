@@ -19,7 +19,7 @@ const AdminInstructorRequests = () => {
       console.log('🔑 Token from localStorage:', token ? 'Present' : 'Missing');
       console.log('🔑 Token length:', token?.length);
       
-      const response = await axios.get('http://localhost:5000/api/users/pending-instructors', {
+      const response = await axios.get('http://localhost:5050/api/users/pending-instructors', {
         headers: { Authorization: `Bearer ${token}` }
       });
       
@@ -37,45 +37,52 @@ const AdminInstructorRequests = () => {
     }
   };
 
-  const handleApprove = async (userId) => {
+  const handleApprove = async (requestId) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.post(`http://localhost:5000/api/users/approve-instructor/${userId}`, {}, {
+      console.log('🔑 Approving instructor with ID:', requestId);
+      console.log('🔑 Token:', token ? 'Present' : 'Missing');
+      
+      // Essayer avec l'URL originale et PUT
+      const response = await axios.put(`http://localhost:5050/api/users/${requestId}`, {
+        status: 'approved',
+        role: 'instructor'
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      // Stocker la notification pour l'utilisateur
-      if (response.data.notificationTimestamp) {
-        localStorage.setItem('lastInstructorNotification', response.data.notificationTimestamp);
-      }
-      
-      setMessage('Instructeur approuvé avec succès!');
-      fetchPendingRequests();
-      setTimeout(() => setMessage(''), 3000);
-      
-      // Forcer le rechargement de la page pour mettre à jour le rôle de l'utilisateur
-      setTimeout(() => {
-        window.location.reload();
-      }, 2000);
-      
+      console.log('✅ Approval response:', response.data);
+      setMessage('✅ Instructeur approuvé avec succès!');
+      fetchPendingRequests(); // Refresh the list
     } catch (error) {
-      setMessage('Erreur lors de l\'approbation');
-      setTimeout(() => setMessage(''), 3000);
+      console.error('❌ Error approving instructor:', error);
+      console.error('❌ Error response:', error.response?.data);
+      console.error('❌ Error status:', error.response?.status);
+      setMessage(`❌ Erreur: ${error.response?.data?.message || 'Erreur lors de l\'approbation de l\'instructeur'}`);
     }
   };
 
-  const handleReject = async (userId) => {
+  const handleReject = async (requestId) => {
     try {
       const token = localStorage.getItem('token');
-      await axios.post(`http://localhost:5000/api/users/reject-instructor/${userId}`, {}, {
+      console.log('🔑 Rejecting instructor with ID:', requestId);
+      console.log('🔑 Token:', token ? 'Present' : 'Missing');
+      
+      // Essayer avec l'URL originale et PUT
+      const response = await axios.put(`http://localhost:5050/api/users/${requestId}`, {
+        status: 'rejected'
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setMessage('Demande rejetée');
-      fetchPendingRequests();
-      setTimeout(() => setMessage(''), 3000);
+      
+      console.log('✅ Rejection response:', response.data);
+      setMessage('✅ Demande d\'instructeur rejetée avec succès!');
+      fetchPendingRequests(); // Refresh the list
     } catch (error) {
-      setMessage('Erreur lors du rejet');
-      setTimeout(() => setMessage(''), 3000);
+      console.error('❌ Error rejecting instructor:', error);
+      console.error('❌ Error response:', error.response?.data);
+      console.error('❌ Error status:', error.response?.status);
+      setMessage(`❌ Erreur: ${error.response?.data?.message || 'Erreur lors du rejet de la demande d\'instructeur'}`);
     }
   };
 
@@ -139,20 +146,22 @@ const AdminInstructorRequests = () => {
               </div>
               <div className="request-status">
                 <span className="status-badge pending">En attente</span>
-              </div>
-              <div className="request-actions">
-                <button 
-                  className="btn btn-success"
-                  onClick={() => handleApprove(request._id)}
-                >
-                  ✅ Approuver
-                </button>
-                <button 
-                  className="btn btn-danger"
-                  onClick={() => handleReject(request._id)}
-                >
-                  ❌ Rejeter
-                </button>
+                <div className="request-actions">
+                  <button 
+                    onClick={() => handleApprove(request._id)}
+                    className="btn btn-sm btn-success"
+                    title="Approuver la demande"
+                  >
+                    ✅ Approuver
+                  </button>
+                  <button 
+                    onClick={() => handleReject(request._id)}
+                    className="btn btn-sm btn-danger"
+                    title="Rejeter la demande"
+                  >
+                    ❌ Rejeter
+                  </button>
+                </div>
               </div>
             </div>
             );

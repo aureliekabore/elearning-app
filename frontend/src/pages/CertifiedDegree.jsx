@@ -1,7 +1,65 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 import './CertifiedDegree.css';
 
 const CertifiedDegree = () => {
+  const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
+
+  const handleStartProgram = (programName) => {
+    console.log(`Starting program: ${programName}`);
+    
+    if (user) {
+      // Utilisateur connecté - rediriger vers la page de cours spécifique
+      switch(programName) {
+        case 'Développement Web':
+          navigate('/courses?category=web-development');
+          break;
+        case 'Data Science':
+          navigate('/courses?category=data-science');
+          break;
+        case 'Design UI/UX':
+          navigate('/courses?category=design');
+          break;
+        case 'Cloud Computing':
+          navigate('/courses?category=cloud');
+          break;
+        case 'Cybersécurité':
+          navigate('/courses?category=cybersecurity');
+          break;
+        case 'Développement Mobile':
+          navigate('/courses?category=mobile');
+          break;
+        default:
+          navigate('/courses');
+      }
+    } else {
+      // Utilisateur non connecté - rediriger vers l'inscription avec le programme pré-sélectionné
+      navigate(`/register?program=${encodeURIComponent(programName)}`);
+    }
+  };
+
+  const handleLearnMore = () => {
+    navigate('/courses');
+  };
+
+  const handleStartNow = () => {
+    if (user) {
+      navigate('/courses');
+    } else {
+      navigate('/register');
+    }
+  };
+
+  // Fonctions spécifiques pour chaque programme
+  const handleWebDev = () => handleStartProgram('Développement Web');
+  const handleDataScience = () => handleStartProgram('Data Science');
+  const handleUIUX = () => handleStartProgram('Design UI/UX');
+  const handleCloud = () => handleStartProgram('Cloud Computing');
+  const handleCybersecurity = () => handleStartProgram('Cybersécurité');
+  const handleMobileDev = () => handleStartProgram('Développement Mobile');
+
   return (
     <div className="certified-degree-page">
       {/* Hero Section */}
@@ -48,7 +106,12 @@ const CertifiedDegree = () => {
                 <span className="level">Intermédiaire</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleWebDev}
+              >
+                Commencer
+              </button>
             </div>
 
             <div className="program-card">
@@ -60,7 +123,12 @@ const CertifiedDegree = () => {
                 <span className="level">Avancé</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleDataScience}
+              >
+                Commencer
+              </button>
             </div>
 
             <div className="program-card">
@@ -72,7 +140,12 @@ const CertifiedDegree = () => {
                 <span className="level">Débutant</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleUIUX}
+              >
+                Commencer
+              </button>
             </div>
 
             <div className="program-card">
@@ -84,7 +157,12 @@ const CertifiedDegree = () => {
                 <span className="level">Intermédiaire</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleCloud}
+              >
+                Commencer
+              </button>
             </div>
 
             <div className="program-card">
@@ -96,7 +174,12 @@ const CertifiedDegree = () => {
                 <span className="level">Avancé</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleCybersecurity}
+              >
+                Commencer
+              </button>
             </div>
 
             <div className="program-card">
@@ -108,7 +191,12 @@ const CertifiedDegree = () => {
                 <span className="level">Intermédiaire</span>
                 <span className="price">Gratuit</span>
               </div>
-              <button className="btn btn-primary">Commencer</button>
+              <button 
+                className="btn btn-primary"
+                onClick={handleMobileDev}
+              >
+                Commencer
+              </button>
             </div>
           </div>
         </div>
@@ -153,10 +241,25 @@ const CertifiedDegree = () => {
         <div className="container">
           <div className="cta-content">
             <h2>Prêt à commencer votre parcours ?</h2>
-            <p>Rejoignez des milliers d'apprenants et obtenez votre certification dès aujourd'hui.</p>
+            <p>
+              {user 
+                ? `Bienvenue ${user.name || ''} ! Continuez votre apprentissage et obtenez votre certification.`
+                : 'Rejoignez des milliers d\'apprenants et obtenez votre certification dès aujourd\'hui.'
+              }
+            </p>
             <div className="cta-buttons">
-              <button className="btn btn-primary btn-large">Commencer Maintenant</button>
-              <button className="btn btn-outline btn-large">En Savoir Plus</button>
+              <button 
+                className="btn btn-primary btn-large"
+                onClick={handleStartNow}
+              >
+                {user ? 'Continuer l\'Apprentissage' : 'Commencer Maintenant'}
+              </button>
+              <button 
+                className="btn btn-outline btn-large"
+                onClick={handleLearnMore}
+              >
+                En Savoir Plus
+              </button>
             </div>
           </div>
         </div>

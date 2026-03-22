@@ -24,6 +24,8 @@ const Dashboard = () => {
     category: '',
     price: 0,
     duration: '',
+    image: '',
+    imageFile: null,
     chapters: [{ title: '', content: '', duration: '' }]
   });
 
@@ -45,7 +47,7 @@ const Dashboard = () => {
       console.log('🔍 Fetching dashboard data...');
       
       // Fetch courses
-      const coursesResponse = await axios.get('http://localhost:5000/api/courses', {
+      const coursesResponse = await axios.get('http://localhost:5050/api/courses', {
         headers: { Authorization: `Bearer ${token}` }
       });
       console.log('📚 Courses fetched:', coursesResponse.data);
@@ -70,7 +72,7 @@ const Dashboard = () => {
 
   const checkNotifications = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/notifications', {
+      const response = await axios.get('http://localhost:5050/api/notifications', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setNotifications(response.data);
@@ -80,6 +82,28 @@ const Dashboard = () => {
   };
 
   const hasPendingInstructorRequest = user.role === 'student' && user.status === 'pending' && user.requestedRole === 'instructor';
+
+  // Gestion du téléchargement d'image
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Vérifier le type de fichier
+      if (!file.type.startsWith('image/')) {
+        setMessage('Please select an image file (JPG, PNG, GIF)');
+        setTimeout(() => setMessage(''), 3000);
+        return;
+      }
+      
+      // Vérifier la taille (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setMessage('Image size must be less than 5MB');
+        setTimeout(() => setMessage(''), 3000);
+        return;
+      }
+      
+      setNewCourse({ ...newCourse, imageFile: file, image: URL.createObjectURL(file) });
+    }
+  };
 
   // Course creation functions
   const handleCreateCourse = async (e) => {
@@ -128,6 +152,7 @@ const Dashboard = () => {
         category: newCourse.category.trim(),
         price: 0,
         duration: newCourse.duration || 'Not specified',
+        image: newCourse.image.trim() || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=300&h=200&fit=crop&auto=format',
         instructor: user._id,
         status: 'draft',
         chapters: newCourse.chapters.map(ch => ({
@@ -139,7 +164,7 @@ const Dashboard = () => {
 
       console.log('📦 Course data prepared:', courseData);
 
-      const response = await axios.post('http://localhost:5000/api/courses', courseData, {
+      const response = await axios.post('http://localhost:5050/api/courses', courseData, {
         headers: { 
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -155,6 +180,8 @@ const Dashboard = () => {
         category: '',
         price: 0,
         duration: '',
+        image: '',
+        imageFile: null,
         chapters: [{ title: '', content: '', duration: '' }]
       });
       fetchDashboardData();
@@ -168,55 +195,8 @@ const Dashboard = () => {
     }
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Check file size (max 2MB)
-      if (file.size > 2 * 1024 * 1024) {
-        setMessage('Image is too large (max 2MB)');
-        setTimeout(() => setMessage(''), 3000);
-        return;
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        // Compress image if necessary
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const ctx = canvas.getContext('2d');
-          
-          // Resize if too large
-          let width = img.width;
-          let height = img.height;
-          const maxSize = 800;
-          
-          if (width > maxSize || height > maxSize) {
-            if (width > height) {
-              height = (height * maxSize) / width;
-              width = maxSize;
-            } else {
-              width = (width * maxSize) / height;
-              height = maxSize;
-            }
-          }
-          
-          canvas.width = width;
-          canvas.height = height;
-          ctx.drawImage(img, 0, 0, width, height);
-          
-          // Convert to base64 with compression
-          const compressedImage = canvas.toDataURL('image/jpeg', 0.7);
-          setNewCourse({ ...newCourse, image: compressedImage });
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const removeImage = () => {
-    setNewCourse({ ...newCourse, image: null });
+    setNewCourse({ ...newCourse, image: null, imageFile: null });
   };
 
   const addChapter = () => {
@@ -445,6 +425,44 @@ const Dashboard = () => {
                       onChange={(e) => setNewCourse({ ...newCourse, description: e.target.value })}
                       required
                     />
+                  </div>
+
+                  <div className="form-group full-width">
+                    <label>Course Image</label>
+                    <div className="image-upload-container">
+                      <input
+                        type="file"
+                        id="course-image"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="image-input"
+                      />
+                      <label htmlFor="course-image" className="image-upload-label">
+                        {newCourse.image ? (
+                          <div className="image-preview">
+                            <img src={newCourse.image} alt="Course preview" className="preview-img" />
+                            <div className="image-overlay">
+                              <span>📷 Change Image</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="upload-placeholder">
+                            <span className="upload-icon">📷</span>
+                            <span>Click to upload image</span>
+                            <small>JPG, PNG, GIF (max 5MB)</small>
+                          </div>
+                        )}
+                      </label>
+                      {newCourse.image && (
+                        <button
+                          type="button"
+                          onClick={removeImage}
+                          className="remove-image-btn"
+                        >
+                          ❌ Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Chapters */}
