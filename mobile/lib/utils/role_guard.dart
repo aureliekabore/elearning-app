@@ -48,6 +48,6 @@ class RoleGuard extends StatelessWidget {
 
   Future<String> _getRole() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('role') ?? 'student';
+    return prefs.getString('userRole') ?? 'student';
   }
 }

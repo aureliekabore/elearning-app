@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'course_player_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:ui';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/api_config.dart';
 
@@ -12,458 +14,536 @@ class CourseDetailScreen extends StatefulWidget {
   @override
   _CourseDetailScreenState createState() => _CourseDetailScreenState();
 }
-
-class _CourseDetailScreenState extends State<CourseDetailScreen> {
-  Map<dynamic, dynamic>? _course;
+class _CourseDetailScreenState extends State<CourseDetailScreen> with TickerProviderStateMixin {
   String? _token;
+  Map<dynamic, dynamic>? _course;
+  double _userRating = 0;
+  late TabController _tabController;
+  late AnimationController _controller;
+  late Animation<double> _fadeAnim;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+    _fadeAnim = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _loadToken();
     _fetchCourse();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _controller.dispose();
+    super.dispose();
   }
 
   Future<void> _loadToken() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _token = prefs.getString('token');
-    });
+    if (mounted) setState(() => _token = prefs.getString('token'));
   }
 
   Future<void> _fetchCourse() async {
-    final String id = widget.courseId;
-    final Map<String, String> headers = {
-      'Content-Type': 'application/json',
-      if (_token != null) 'Authorization': 'Bearer $_token',
-    };
+    if (widget.courseId.startsWith('demo_')) {
+      if (mounted) setState(() => _course = _getDefaultCourse(widget.courseId));
+      return;
+    }
 
     try {
       final response = await http.get(
-        Uri.parse('${ApiConfig.coursesUrl}/$id'),
-        headers: headers,
+        Uri.parse('${ApiConfig.coursesUrl}/${widget.courseId}'),
+        headers: {'Authorization': 'Bearer ${_token ?? ''}'},
       ).timeout(const Duration(seconds: 5));
+      
       if (response.statusCode == 200) {
         final dynamic data = jsonDecode(response.body);
-        if (data is Map && data['_id'] != null) {
-          if (mounted) {
-            setState(() {
-              _course = data;
-            });
-          }
+        if (data is Map && mounted) {
+          setState(() => _course = data);
           return;
         }
       }
-    } catch (_) {
-      // Ignore network errors or timeout
-    }
+    } catch (_) {}
 
-    // Fallback to default data or demo data
-    final defaultCourse = _getDefaultCourse(widget.courseId);
-    if (defaultCourse != null) {
-      setState(() {
-        _course = defaultCourse;
-      });
-    } else {
-      setState(() {
-        _course = {
-          '_id': widget.courseId,
-          'title': 'Demo Course',
-          'description': 'This is a demo course description used when the backend is not available.',
-          'instructor': {'name': 'EduPortal Instructor'},
-          'price': 0,
-          'category': 'Demo',
-          'chapters': [
-            {
-              'title': 'Chapitre 1: Introduction',
-              'content': 'Bienvenue dans ce chapitre d\'introduction ! Ce texte sert de contenu de remplissage détaillé pour vous permettre de vérifier l\'apparence visuelle.',
-              'duration': '15 min'
-            },
-            {
-              'title': 'Chapitre 2: Avancé',
-              'content': 'Dans cette section plus avancée, nous allons détailler des notions plus complexes. \n\nVoici par exemple plusieurs points clés à retenir :\n- Toujours commencer par les bases.\n- Ne pas hésiter à pratiquer régulièrement.\n- Poser des questions à la communauté en cas de blocage.',
-              'duration': '30 min'
-            }
-          ],
-          'lessons': List.generate(5, (i) => {
-            'title': 'Demo Lesson ${i + 1}',
-            'content': 'Ceci est un exemple de contenu de leçon détaillé.',
-          }),
-        };
-      });
-    }
+    if (mounted) setState(() => _course = _getDefaultCourse(widget.courseId));
   }
 
-  Map<dynamic, dynamic>? _getDefaultCourse(String id) {
-    final demoCourses = [
-      {
-        '_id': '1',
-        'title': 'Introduction à JavaScript (Complet)',
-        'description': 'Apprenez les bases de JavaScript, le langage de programmation le plus populaire pour le développement web. Ce cours couvre tout, de la syntaxe de base aux concepts asynchrones avancés.',
-        'instructor': {'name': 'Jean Dupont'},
-        'category': 'Développement Web',
-        'level': 'Débutant',
-        'price': 0,
-        'chapters': [
-          {
-            'title': '🚀 Chapitre 1: L\'Histoire et l\'Évolution de JS',
-            'content': '''JavaScript est bien plus qu'un simple langage de script pour les navigateurs. Né en 1995 dans les bureaux de Netscape, il a parcouru un chemin incroyable pour devenir le langage le plus utilisé au monde.
-
-Dans ce premier module, nous allons explorer en profondeur pourquoi JavaScript est devenu indispensable. Nous ne nous contenterons pas de survoler la syntaxe ; nous analyserons comment il a transformé le web statique en une plateforme interactive riche. 
-
-Voici ce que nous allons couvrir en détail :
-1. Les origines : De Mocha à LiveScript puis JavaScript.
-2. L'ascension du web : Comment AJAX a tout changé au début des années 2000.
-3. L'ère moderne : L'arrivée de Node.js et la conquête du côté serveur.
-4. L'écosystème actuel : Pourquoi les frameworks comme React, Vue et Angular dominent le marché.
-
-Ce chapitre pose les fondations théoriques nécessaires pour comprendre non seulement "comment" coder, mais surtout "pourquoi" nous utilisons ces outils aujourd'hui. L'apprentissage de l'informatique demande de la patience, et ce voyage historique vous donnera la perspective nécessaire pour apprécier les facilités du développement moderne.''',
-            'videoUrl': 'https://www.youtube.com/embed/W6NZfCO5SIk',
-            'lessons': [
-              {
-                'title': 'Le moteur V8 et l\'exécution',
-                'duration': '15 min',
-                'content': 'Comprendre comment le code est interprété et compilé à la volée par le navigateur. Nous analyserons le fonctionnement du moteur V8 de Google et son impact sur les performances des applications web modernes.'
-              }
-            ]
-          },
-          {
-            'title': '🧠 Chapitre 2: Logique de Programmation Avancée',
-            'content': '''Maîtriser JavaScript, c'est avant tout maîtriser sa logique. Dans cette section, nous plongeons dans le cœur du langage pour comprendre comment structurer des algorithmes robustes et évolutifs.
-
-La programmation ne se résume pas à écrire des lignes de code ; c'est un art de la résolution de problèmes. Nous allons apprendre à décomposer des tâches complexes en petites fonctions simples et réutilisables.
-
-Points clés abordés dans ce chapitre :
-• Manipulation avancée des tableaux : map, filter, reduce et find.
-• La puissance des Closures : pourquoi c'est le concept le plus important à comprendre.
-• Portée des variables et Hoisting : évitez les pièges classiques du débutant.
-• Programmation Fonctionnelle vs Orientée Objet : choisir le bon paradigme.
-
-À la fin de ce chapitre, vous serez capable de construire des bases de données locales, de filtrer des informations complexes et de gérer des états d'application avec une précision chirurgicale. Préparez votre éditeur de texte, car nous allons coder intensément !''',
-            'videoUrl': 'https://www.youtube.com/embed/1OsGxDqvbNI',
-            'lessons': [
-              {
-                'title': 'Les structures de données ES6+',
-                'duration': '20 min',
-                'content': 'Exploration des Maps, Sets et Symboles. Pourquoi et quand les utiliser à la place des objets classiques.'
-              }
-            ]
-          }
-        ]
-      },
-      {
-        '_id': '2',
-        'title': 'React Avancé (Masterclass)',
-        'description': 'Maîtrisez React avec les hooks, Redux et les meilleures pratiques de développement pour créer des SPAs ultra-rapides.',
-        'instructor': {'name': 'Marie Martin'},
-        'category': 'Framework JavaScript',
-        'level': 'Intermédiaire',
-        'price': 49,
-        'chapters': [
-          {
-            'title': '🛠️ Chapitre 1: Architecture de Composants Clean Code',
-            'content': '''Développer avec React est facile, mais développer BIEN avec React demande de la rigueur. Dans ce chapitre, nous allons voir comment structurer vos projets pour qu'ils restent maintenables même après des mois de travail.
-
-Nous introduisons le concept de "Atomic Design" et comment il s'applique parfaitement aux composants React. Nous apprendrons à séparer la logique (Smart Components) de la présentation (Dumb Components).
-
-Programme détaillé :
-• Séparation des préoccupations (SOC) dans React.
-• Patterns de composition : Render Props et HOCs.
-• Gestion professionnelle des formulaires avec React Hook Form.
-• Style atomique et CSS-in-JS (Styled Components).
-
-Un bon développeur React passe 80% de son temps à réfléchir à l'architecture et 20% à coder. Ce chapitre est conçu pour vous faire passer dans la catégorie des seniors en vous donnant les bonnes habitudes dès le départ.''',
-            'videoUrl': 'https://www.youtube.com/embed/TNhaISOUy6Q',
-            'lessons': [
-              {
-                'title': 'Optimisation du Rendu',
-                'duration': '25 min',
-                'content': 'Utilisation de React.memo, useMemo et useCallback pour éviter les re-renders inutiles dans les grandes applications.'
-              }
-            ]
-          }
-        ]
-      },
+  Map<dynamic, dynamic> _getDefaultCourse(String id) {
+    final imageIds = [
+      'photo-1516321318423-f06f85e504b3', 'photo-1550745165-9bc0b252726f', 'photo-1581291518633-83b4ebd1d83e',
+      'photo-1498050108023-c5249f4df085', 'photo-1460925895917-afdab827c52f', 'photo-1522202176988-66273c2fd55f',
+      'photo-1517245386807-bb43f82c33c4', 'photo-1551434678-e076c223a692', 'photo-1531297484001-80022131f5a1',
+      'photo-1526628953301-3e589a6a12ae', 'photo-1504384308090-c89eecbbabb8', 'photo-1552664730-d307ca884978',
     ];
+    final titles = [
+      'Mastering Flutter & Dart', 'Modern UI/UX Design', 'Digital Marketing Essentials', 
+      'Data Science with Python', 'Agile Project Management', 'Fullstack Web Development',
+      'Cloud Architecture', 'Cybersecurity Fundamentals', 'Artificial Intelligence',
+      'Blockchain Technology', 'Social Media Strategy', 'Professional Photography',
+    ];
+    
+    int index = 0;
+    if (id.isEmpty) { index = 0; }
+    else if (id.contains('_')) { index = int.tryParse(id.split('_').last) ?? 0; }
+    else { index = int.tryParse(id) ?? 0; }
+    if (index < 0 || index >= titles.length) index = 0;
 
-    try {
-      final chaptersFallback = [
+    return {
+      '_id': id.isEmpty ? 'demo_0' : id,
+      'title': titles[index],
+      'description': "This intensive course is designed to transform your theoretical skills into practical expertise immediately exploitable in the job market. \n\nYou will learn not only fundamental concepts, but also industry best practices, advanced design patterns, and production deployment strategies. \n\nIncluded: Real-world projects, mentoring sessions, and lifetime access to updated resources.",
+      'instructor': {'name': 'Expert EduPortal Team'},
+      'category': 'Professional Training',
+      'image': 'https://images.unsplash.com/${imageIds[index]}?w=800&h=500&fit=crop&q=80',
+      'chapters': [
         {
-          'title': '📄 MODULE D\'INTRODUCTION GÉNÉRALE',
-          'content': '''Bienvenue dans ce module de formation approfondi. Ce texte est un exemple de contenu réel que vous trouverez dans chaque chapitre de cette application EduPortal.
-
-Dans cette partie, nous posons les bases de l'apprentissage. Il est crucial de comprendre que chaque compétence demande du temps et de la répétitvité. Nous avons structuré ce cours pour qu'il soit progressif et accessible.
-
-Pourquoi suivre cette formation ?
-1. Contenu mis à jour régulièrement selon les standards de l'industrie.
-2. Exercices pratiques basés sur des cas réels d'entreprise.
-3. Accès à une communauté d'apprenants passionnés.
-
-Prenez le temps de lire chaque section. Le savoir ne se transmet pas seulement par la vidéo, mais aussi par une lecture attentive des concepts théoriques.''',
-          'duration': '15 min'
+          'title': 'Module 01: Foundations and Environment', 
+          'duration': '2h 15min', 
+          'content': 'In this first module, we lay the solid foundations necessary for your successful learning. Together we will configure your professional development environment.',
+          'lessons': [
+            {'title': 'Introduction to the curriculum and objectives', 'content': 'Detailed presentation of the path and targeted skills.'},
+            {'title': 'Installation of cutting-edge tools', 'content': 'Configuration of VS Code, SDKs and simulators.'},
+            {'title': 'System architecture', 'content': 'Understanding how components interact with each other.'},
+          ]
         },
         {
-          'title': '💎 MODULE DE SPÉCIALISATION PRATIQUE',
-          'content': '''Félicitations pour être arrivé jusqu'ici. Maintenant que nous avons vu la théorie, il est temps de passer à la mise en application concrète de vos connaissances.
-
-Dans ce chapitre, nous allons construire un projet de bout en bout. Nous verrons comment intégrer toutes les briques logicielles que nous avons étudiées précédemment dans un système cohérent et performant.
-
-Les thèmes abordés incluent :
-• Débogage efficace : Apprendre à lire les erreurs et à trouver des solutions.
-• Optimisation des performances : Rendre votre code 10 fois plus rapide.
-• Sécurité : Protéger les données de vos utilisateurs finaux.
-• Documentation : Comment écrire pour être compris par vos pairs.
-
-Continuez vos efforts, la maîtrise technique est à portée de main !''',
-          'duration': '30 min'
-        }
-      ];
-
-      final course = demoCourses.firstWhere(
-        (c) => c['_id'] == id,
-        orElse: () => {
-          '_id': id,
-          'title': '🎓 Formation Expert EduPortal',
-          'description': 'Ce programme d\'excellence offre une immersion totale dans le sujet sélectionné, avec un contenu riche et structuré pour la réussite professionnelle.',
-          'instructor': {'name': 'Élite EduPortal'},
-          'price': 0,
-          'category': 'Expertise',
-          'chapters': chaptersFallback,
+          'title': 'Module 02: Advanced Development and Design', 
+          'duration': '5h 45min', 
+          'content': 'We move on to serious things. This module covers modern software architecture and UI/UX design principles applied to code.',
+          'lessons': [
+            {'title': 'Advanced Object-Oriented Programming', 'content': 'Master classes, inheritance and complex interfaces.'},
+            {'title': 'SOLID Principles and Clean Code', 'content': 'How to write maintainable and scalable code.'},
+            {'title': 'Modern Design Integration', 'content': 'Transforming Figma mockups into pixel-perfect interfaces.'},
+          ]
         },
-      );
-      
-      if (course['chapters'] == null) {
-        course['chapters'] = chaptersFallback;
-      }
-      
-      return course;
-    } catch (_) {
-      return null;
-    }
+        {
+          'title': 'Module 03: APIs, Backend and Security', 
+          'duration': '4h 30min', 
+          'content': 'Communicating with the outside world. Learn to connect your application to secure backend services and manage data flow.',
+          'lessons': [
+            {'title': 'Consuming RESTful APIs', 'content': 'Handling HTTP requests, Headers, and JWT authentication.'},
+            {'title': 'Local data persistence', 'content': 'Using SQLite and SharedPreferences for offline mode.'},
+            {'title': 'Securing exchanges', 'content': 'Data encryption and protection against common vulnerabilities.'},
+          ]
+        },
+      ],
+      'files': [
+        {'originalName': 'Complete_Detailed_Syllabus.pdf', 'size': 2048 * 1024, 'mimeType': 'application/pdf'},
+        {'originalName': 'Source_Code_Starter_Project.zip', 'size': 5120 * 1024, 'mimeType': 'application/zip'},
+      ]
+    };
   }
 
   Future<void> _enroll() async {
     if (_token == null) return;
-    final response = await http.post(
-      Uri.parse('http://10.0.2.2:5000/api/courses/${widget.courseId}/enroll'),
-      headers: {'Authorization': 'Bearer $_token'},
-    );
-    if (response.statusCode == 200) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enrolled successfully')));
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.coursesUrl}/${widget.courseId}/enroll'),
+        headers: {'Authorization': 'Bearer $_token'},
+      );
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enrolled successfully!')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enrollment failed. Please try again.')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_course == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(backgroundColor: Color(0xFFF8FAFC), body: Center(child: CircularProgressIndicator(color: Color(0xFF00BCD4))));
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(_course!['title'] ?? 'Course Detail')),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            _buildSliverAppBar(),
+            SliverToBoxAdapter(
+              child: Container(
+                color: Colors.white,
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorColor: const Color(0xFF00BCD4),
+                  labelColor: const Color(0xFF00BCD4),
+                  unselectedLabelColor: Colors.grey,
+                  tabs: const [
+                    Tab(text: 'Overview'),
+                    Tab(text: 'Syllabus'),
+                    Tab(text: 'Reviews'),
+                  ],
+                ),
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildApercuTab(),
+            _buildSyllabusTab(),
+            _buildAvisTab(),
+          ],
+        ),
+      ),
+      bottomSheet: _buildBottomCTA(),
+    );
+  }
+
+  Widget _buildSliverAppBar() {
+    return SliverAppBar(
+      expandedHeight: 300,
+      backgroundColor: const Color(0xFF0F172A),
+      pinned: true,
+      flexibleSpace: FlexibleSpaceBar(
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              _course!['image'] ?? 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=600',
+              fit: BoxFit.cover,
+            ),
+            Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [const Color(0xFFF8FAFC).withOpacity(0.9), Colors.transparent], begin: Alignment.bottomCenter, end: Alignment.center))),
+          ],
+        ),
+      ),
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 10),
+        child: CircleAvatar(
+          backgroundColor: Colors.black38,
+          child: IconButton(icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18), onPressed: () => Navigator.pop(context)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTags() {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: const Color(0xFF38BDF8).withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+          child: Text(_course!['category'] ?? 'General', style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12)),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: Colors.black.withOpacity(0.03), borderRadius: BorderRadius.circular(8)),
+          child: Text('Top Rated', style: TextStyle(color: const Color(0xFF1E293B).withOpacity(0.4), fontWeight: FontWeight.bold, fontSize: 12)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTitle() {
+    return Text(
+      _course!['title'] ?? 'Full Stack Development',
+      style: const TextStyle(color: Color(0xFF1E293B), fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1),
+    );
+  }
+
+  Widget _buildInstructorInfo() {
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 12,
+          backgroundColor: const Color(0xFF00BCD4),
+          child: Text((_course!['instructor']?['name']?.toString().substring(0, 1) ?? 'E').toUpperCase(), 
+          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(width: 10),
+        Text('Taught by ', style: TextStyle(color: const Color(0xFF1E293B).withOpacity(0.4), fontSize: 14)),
+        Text(_course!['instructor']?['name'] ?? 'EduPortal Team', style: const TextStyle(color: Color(0xFF1E293B), fontSize: 14, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  Widget _buildApercuTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _course!['description'] ?? '',
-            style: const TextStyle(fontSize: 16),
-          ),
+          _buildTags(),
           const SizedBox(height: 16),
-          if (_course!['category'] != null) ...[
-            Text('Category: ${_course!['category']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-          ],
-          Text('Instructor: ${_course!['instructor']?['name'] ?? 'Unknown'}'),
-          const SizedBox(height: 8),
-          const SizedBox(height: 8),
-          /* Price removed as per user request
-          Text(
-            'Price: ${_course!['price'] == 0 ? 'Free' : '\$${_course!['price']}'}',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF00C6FF),
-            ),
-          ),
-          */
+          _buildTitle(),
           const SizedBox(height: 16),
-          if (_token != null)
-            ElevatedButton(
-              onPressed: _enroll,
-              child: const Text('Enroll Now'),
-            )
-          else
-            const Text(
-              'Log in to enroll in this course.',
-              style: TextStyle(fontStyle: FontStyle.italic, color: Colors.grey),
-            ),
+          _buildInstructorInfo(),
           const SizedBox(height: 24),
+          _buildDescription(),
+          const SizedBox(height: 30),
+          _buildCourseStats(),
+        ],
+      ),
+    );
+  }
 
-          // Course Files Section (matches web)
+  Widget _buildCourseStats() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildStatItem(Icons.access_time, '15.5h', 'Duration'),
+          _buildStatItem(Icons.book_outlined, '32', 'Lessons'),
+          _buildStatItem(Icons.language, 'EN', 'Language'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatItem(IconData icon, String value, String label) {
+    return Column(
+      children: [
+        Icon(icon, color: const Color(0xFF1976D2), size: 24),
+        const SizedBox(height: 8),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+      ],
+    );
+  }
+
+  Widget _buildSyllabusTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildCurriculum(),
           if (_course!['files'] != null && (_course!['files'] as List).isNotEmpty) ...[
-            Text(
-              '📁 Fichiers du cours (${(_course!['files'] as List).length})',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...(_course!['files'] as List).map((file) {
-              final isImage = file['mimeType']?.toString().startsWith('image/') ?? false;
-              final isPdf = file['mimeType'] == 'application/pdf';
-              final icon = isImage ? '🖼️' : (isPdf ? '📄' : '📁');
-              return Card(
-                elevation: 2,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                child: ListTile(
-                  leading: Text(icon, style: const TextStyle(fontSize: 24)),
-                  title: Text(file['originalName'] ?? 'Unnamed file'),
-                  subtitle: Text('${isImage ? 'Image' : (isPdf ? 'PDF' : 'Document')} • ${((file['size'] ?? 0) / 1024 / 1024).toStringAsFixed(2)} MB'),
-                  trailing: const Icon(Icons.download_rounded, color: Color(0xFF00C6FF)),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Download simulating...')),
-                    );
-                  },
-                ),
-              );
-            }).toList(),
             const SizedBox(height: 24),
-          ],
-
-          // Chapters Section
-          if (_course!['chapters'] != null && (_course!['chapters'] as List).isNotEmpty) ...[
-            const Text(
-              'Course Curriculum',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            ...(_course!['chapters'] as List).asMap().entries.map((entry) {
-              final index = entry.key;
-              final chapter = entry.value;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                elevation: 0,
-                child: InkWell(
-                  onTap: () {
-                    // Navigate to chapter detail directly
-                    Navigator.pushNamed(
-                      context,
-                      '/chapter_detail',
-                      arguments: {
-                        'courseId': widget.courseId,
-                        'chapterIndex': index,
-                        'chapterData': chapter,
-                      },
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '📖 Chapitre ${index + 1}: ${chapter['title'] ?? 'No title'}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2D3748),
-                                ),
-                              ),
-                            ),
-                            const Text(
-                              'Voir le contenu ➔',
-                              style: TextStyle(
-                                color: Color(0xFF667EEA),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            if (chapter['duration'] != null)
-                              Text('⏱️ ${chapter['duration']}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                            if (chapter['videoUrl'] != null) ...[
-                              if (chapter['duration'] != null) const SizedBox(width: 10),
-                              const Text('🎥 Vidéo incluse', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                            ]
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-            const SizedBox(height: 20),
-          ] else if (_course!['lessons'] != null && (_course!['lessons'] as List).isNotEmpty) ...[
-            // Fallback for courses that only have lessons but no chapters
-            const Text(
-              'Course Lessons',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            ...(_course!['lessons'] as List).asMap().entries.map((entry) {
-              final index = entry.key;
-              final lesson = entry.value;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                child: ListTile(
-                  title: Text(
-                    '📖 Leçon ${index + 1}: ${lesson['title'] ?? 'No title'}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: lesson['duration'] != null 
-                    ? Text('⏱️ ${lesson['duration']}') 
-                    : null,
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF667EEA)),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: Text(lesson['title'] ?? 'Lesson Content'),
-                        content: SingleChildScrollView(
-                          child: Text(lesson['content'] ?? 'No content available.'),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Close'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              );
-            }).toList(),
-          ] else ...[
-             const Center(
-               child: Padding(
-                 padding: EdgeInsets.all(24.0),
-                 child: Text('📚 No chapters or lessons available yet for this course.',
-                    style: TextStyle(color: Colors.grey)),
-               ),
-             )
+            _buildFileList(),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildAvisTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 5))],
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'Rate this course',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Your feedback helps us improve the quality of our training.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B).withOpacity(0.5)),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (index) {
+                    return IconButton(
+                      onPressed: () {
+                        setState(() {
+                          _userRating = index + 1.0;
+                        });
+                      },
+                      icon: Icon(
+                        index < _userRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: index < _userRating ? Colors.amber : Colors.grey.shade400,
+                        size: 40,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 16),
+                if (_userRating > 0)
+                  Text(
+                    'You gave ${_userRating.toInt()} star${_userRating > 1 ? 's' : ''}',
+                    style: const TextStyle(color: Color(0xFF00BCD4), fontWeight: FontWeight.bold),
+                  ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _userRating == 0 ? null : () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Thank you for your feedback!'), backgroundColor: Colors.green),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00BCD4),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    child: const Text('Submit my review', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 32),
+          // Liste des avis réels ou mockés
+          _buildReviewItem('Jean M.', 'Excellent course, very clear and well structured.', 5),
+          _buildReviewItem('Marie L.', 'Very useful, the practical projects are great.', 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewItem(String name, String comment, int rating) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black.withOpacity(0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Row(
+                children: List.generate(5, (i) => Icon(i < rating ? Icons.star : Icons.star_border, size: 14, color: Colors.amber)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(comment, style: TextStyle(color: Colors.grey.shade600, fontSize: 13, height: 1.4)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDescription() {
+    return Text(
+      _course!['description'] ?? '',
+      style: TextStyle(color: const Color(0xFF1E293B).withOpacity(0.6), fontSize: 16, height: 1.6),
+    );
+  }
+
+  Widget _buildCurriculum() {
+    final chapters = (_course!['chapters'] as List?) ?? (_course!['lessons'] as List?) ?? [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Course Curriculum', style: TextStyle(color: Color(0xFF1E293B), fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 20),
+        ...chapters.asMap().entries.map((entry) {
+          final i = entry.key;
+          final ch = entry.value;
+          return _buildCurriculumItem(i, ch);
+        }).toList(),
+      ],
+    );
+  }
+
+  Widget _buildCurriculumItem(int index, dynamic ch) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black.withOpacity(0.05)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: ListTile(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => CoursePlayerScreen(courseId: widget.courseId)),
+        ),
+        contentPadding: const EdgeInsets.all(16),
+        leading: Container(
+          width: 40,
+          height: 40,
+        decoration: BoxDecoration(color: const Color(0xFF00BCD4).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+        child: Center(child: Text('${index + 1}', style: const TextStyle(color: Color(0xFF00BCD4), fontWeight: FontWeight.bold))),
+        ),
+        title: Text(ch['title'] ?? 'Chapter', style: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.bold)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(ch['duration'] ?? '15 min read', style: TextStyle(color: const Color(0xFF1E293B).withOpacity(0.4), fontSize: 12)),
+        ),
+        trailing: Icon(Icons.play_circle_fill_rounded, color: const Color(0xFF00BCD4).withOpacity(0.8)),
+      ),
+    );
+  }
+
+  Widget _buildFileList() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Resource Files', style: TextStyle(color: Color(0xFF1E293B), fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 20),
+        ...(_course!['files'] as List).map((f) => _buildFileItem(f)).toList(),
+      ],
+    );
+  }
+
+  Widget _buildFileItem(dynamic file) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(color: Colors.black.withOpacity(0.03), borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: const Icon(Icons.file_present_rounded, color: Colors.black26),
+        title: Text(file['originalName'] ?? 'Resource', style: const TextStyle(color: Color(0xFF1E293B), fontSize: 14)),
+        trailing: const Icon(Icons.download_rounded, color: Colors.black12, size: 20),
+        onTap: () {},
+      ),
+    );
+  }
+
+  Widget _buildBottomCTA() {
+    return Container(
+      height: 90,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Colors.black.withOpacity(0.05))),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(colors: [Color(0xFF00BCD4), Color(0xFF1976D2)]),
+          boxShadow: [BoxShadow(color: const Color(0xFF00BCD4).withOpacity(0.2), blurRadius: 15, offset: const Offset(0, 5))],
+        ),
+        child: ElevatedButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => CoursePlayerScreen(courseId: widget.courseId)),
+            );
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          child: const Text(
+            'Start Course',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+        ),
       ),
     );
   }
